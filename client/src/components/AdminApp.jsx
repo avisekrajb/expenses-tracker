@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useSite } from "../context/SiteContext";
 import { useSEO } from "../utils/seo";
 import { admin } from "../services/site";
+import ZoomControl from "./ZoomControl";
 
 const FEATURE_LABELS = {
   expenses: "Expenses", budgets: "Budgets", loans: "Give & Take", reports: "Reports",
@@ -150,6 +151,7 @@ export default function AdminApp() {
         <div className="ad-brand"><span>₨</span><b>Kharcha Admin</b></div>
         <div className="ad-top-right">
           <small>{user.email}</small>
+          <ZoomControl className="ad-zoom" />
           <button className="pub-btn tiny ghost" onClick={goHome}>View site</button>
           <button className="pub-btn tiny ghost" onClick={() => { logout(); goHome(); }}>Log out</button>
         </div>

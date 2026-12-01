@@ -11,6 +11,7 @@ import Donate from "./Donate";
 import AuthModal from "./AuthModal";
 import InstallButton from "./InstallButton";
 import FeatureGate from "./FeatureGate";
+import ZoomControl from "./ZoomControl";
 
 const ROUTES = ["/", "/about", "/services", "/contact", "/donate", "/login", "/signup", "/admin"];
 const AUTH_ROUTES = ["/login", "/signup", "/admin"];
@@ -138,6 +139,7 @@ export default function PublicApp() {
         {showAdmin && <a href="/admin" onClick={go("/admin")} className={route === "/admin" ? "on" : ""}>Admin</a>}
         <a href="/login" onClick={go("/login")} className={route === "/login" ? "on" : ""}>Login</a>
         <a href="/signup" onClick={go("/signup")} className={"pub-nav-signup" + (route === "/signup" ? " on" : "")}>Sign up</a>
+        <ZoomControl className="pub-nav-zoom" />
         <FeatureGate feature="install" label="Installable app">
           <InstallButton className="pub-btn tiny ghost" />
         </FeatureGate>

@@ -14,6 +14,7 @@ import Total from "./Total";
 import Profile from "./Profile";
 import AddSheet from "./AddSheet";
 import DeleteSheet from "./DeleteSheet";
+import ZoomControl from "./ZoomControl";
 import SplitSheet from "./SplitSheet";
 import FeatureGate from "./FeatureGate";
 import NotificationPage from "./NotificationPage";
@@ -209,6 +210,7 @@ export default function Expenses() {
                         window.history.pushState(null, "", "/admin");
                         window.dispatchEvent(new Event("routechange"));
                       }}>🛠️ Admin console</button>}
+                      <ZoomControl />
                       <button onClick={() => { toggle(); setMenu(false); }}>{dark ? "☀️ Light mode" : "🌙 Dark mode"}</button>
                       <button className="danger" onClick={() => { logout(); setMenu(false); }}>🚪 Log out</button>
                     </div>
