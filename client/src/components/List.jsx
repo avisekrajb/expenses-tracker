@@ -3,8 +3,7 @@ import Empty from "./Empty";
 import { CATS, catOf } from "../utils/categories";
 import { fmt, r2, todayStr } from "../utils/helpers";
 import { useSite } from "../context/SiteContext";
-
-const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+import { downloadCsv, printReport } from "../utils/exports";
 
 export default function List({ items, del, edit, split }) {
   const { can } = useSite();
@@ -43,21 +42,8 @@ export default function List({ items, del, edit, split }) {
 
   const clearAll = () => { setQ(""); setF("All"); setTag(""); setFrom(""); setTo(""); setMin(""); setMax(""); };
 
-  const exportCsv = () => {
-    if (!shown.length) return;
-    const rows = [
-      ["Date", "Category", "Amount (Rs)", "Description", "Tags", "Recurring", "Receipt"].map(csvCell).join(","),
-      ...shown.map((e) => [e.date, e.category, e.amount, e.desc, (e.tags || []).join(" "), e.recurring ? "yes" : "", e.receipt || ""].map(csvCell).join(",")),
-    ];
-    const blob = new Blob(["\ufeff" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `kharcha-expenses-${todayStr()}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
+  const exportCsv = () => downloadCsv(shown, `kharcha-expenses-${todayStr()}.csv`);
+  const exportPdf = () => printReport(shown, "Expense report");
 
   return (
     <div className="ex-page">
@@ -70,7 +56,12 @@ export default function List({ items, del, edit, split }) {
         <button className={"ex-tool" + (openFilters ? " on" : "")} onClick={() => setOpenFilters((v) => !v)}>
           ⚙️ Filters{filtered ? " •" : ""}
         </button>
-        <button className="ex-tool" onClick={exportCsv} disabled={!shown.length}>⬇️ Export CSV</button>
+        {can("exports") ? (
+          <>
+            <button className="ex-tool" onClick={exportCsv} disabled={!shown.length}>⬇️ CSV</button>
+            <button className="ex-tool" onClick={exportPdf} disabled={!shown.length}>🖨️ PDF</button>
+          </>
+        ) : <button className="ex-tool" disabled title="Export is off">🔒 Export</button>}
         {filtered && <button className="ex-tool clear" onClick={clearAll}>Clear</button>}
       </div>
 

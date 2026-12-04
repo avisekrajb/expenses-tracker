@@ -224,7 +224,7 @@ export default function Expenses() {
                 <FeatureGate feature="expenses" label="Expense tracking">
                   <Home user={user} items={items} days={days} setDays={setDays}
                     goBudget={() => go("budget")} goLoans={() => go("loans")}
-                    quickAdd={quickAdd} addRecurring={addRecurring} />
+                    quickAdd={quickAdd} addRecurring={addRecurring} showToast={showToast} />
                 </FeatureGate>
               )}
               {tab === "expenses" && (

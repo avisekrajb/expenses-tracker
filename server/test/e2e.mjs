@@ -216,11 +216,24 @@ ok(r.status === 200 && r.data?.photo === null, "DELETE /api/users/me/photo");
 const mainToken = token;
 
 r = await req("GET", "/api/config");
-ok(r.status === 200 && r.data?.app === "Kharcha" && r.data?.version === "2.3.0", "GET /api/config (public)", JSON.stringify(r.data));
+ok(r.status === 200 && r.data?.app === "Kharcha" && r.data?.version === "2.4.0", "GET /api/config (public)", JSON.stringify(r.data));
 ok(r.data?.push?.enabled === true && Boolean(r.data?.push?.publicKey), "config advertises Web Push keys");
 ok(typeof r.data?.donations?.esewaId === "string" && Boolean(r.data?.contact?.email), "config exposes donation + contact details");
-ok(Object.keys(r.data?.features || {}).length === 11 && r.data?.features?.expenses === true && !("twoFactor" in (r.data?.features || {})),
+ok(Object.keys(r.data?.features || {}).length === 16 && r.data?.features?.expenses === true && !("twoFactor" in (r.data?.features || {})),
   "config advertises every feature switch", JSON.stringify(r.data?.features));
+
+// ---------- v2.4: savings goals ----------
+r = await req("GET", "/api/goals");
+ok(r.status === 200 && Array.isArray(r.data), "GET /api/goals", JSON.stringify(r.data));
+r = await req("POST", "/api/goals", { name: "Test goal", target: 1000, saved: 100, deadline: "2026-12-31" });
+ok(r.status === 201 && r.data?.saved === 100 && r.data?.target === 1000, "POST /api/goals", JSON.stringify(r.data));
+const goalId = r.data?.id;
+r = await req("PUT", `/api/goals/${goalId}`, { name: "Test goal", target: 1000, saved: 600, deadline: "2026-12-31" });
+ok(r.status === 200 && r.data?.saved === 600, "PUT /api/goals/:id adds savings", JSON.stringify(r.data));
+r = await req("GET", "/api/goals");
+ok(r.data?.length === 1 && r.data[0]?.saved === 600, "goals persist for the signed-in user", JSON.stringify(r.data));
+r = await req("DELETE", `/api/goals/${goalId}`);
+ok(r.status === 200, "DELETE /api/goals/:id", JSON.stringify(r.data));
 
 r = await req("GET", "/api/donations/stats");
 ok(r.status === 200 && typeof r.data?.total === "number" && typeof r.data?.count === "number", "GET /api/donations/stats (public)");
@@ -364,6 +377,14 @@ if (adminEmail && adminPassword) {
   r = await req("PUT", "/api/admin/settings", { features: { receipts: true } }, ah);
   ok(r.status === 200 && r.data?.features?.receipts === true,
     "admin can switch receipt photos back on");
+
+  r = await req("PUT", "/api/admin/settings", { features: { savingsGoals: false } }, ah);
+  r = await req("POST", "/api/goals", { name: "Blocked", target: 100 });
+  ok(r.status === 403, "disabled savings goals block writes");
+  r = await req("GET", "/api/goals");
+  ok(r.status === 200 && Array.isArray(r.data), "disabled savings goals stay readable");
+  r = await req("PUT", "/api/admin/settings", { features: { savingsGoals: true } }, ah);
+  ok(r.status === 200 && r.data?.features?.savingsGoals === true, "admin can restore savings goals");
 
   r = await req("GET", "/api/admin/donations", undefined, ah);
   const donationRow = r.data?.rows?.find((x) => x.id === donationId);

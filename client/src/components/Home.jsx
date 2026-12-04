@@ -3,6 +3,11 @@ import { LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContai
 import Chips from "./Chips";
 import Pie3, { Tip } from "./Pie3";
 import Insights from "./Insights";
+import BudgetAlerts from "./BudgetAlerts";
+import StreakCard from "./StreakCard";
+import ExpenseCalendar from "./ExpenseCalendar";
+import SavingsGoals from "./SavingsGoals";
+import FeatureGate from "./FeatureGate";
 import { CATS } from "../utils/categories";
 import { calc } from "../utils/calc";
 import { fmt, r2, pad, todayStr } from "../utils/helpers";
@@ -12,8 +17,9 @@ import { getBudget } from "../services/budgets";
 import { summary as loanSummary } from "../services/loans";
 import { useSite } from "../context/SiteContext";
 
-export default function Home({ user, items, days, setDays, goBudget, goLoans, quickAdd, addRecurring }) {
+export default function Home({ user, items, days, setDays, goBudget, goLoans, quickAdd, addRecurring, showToast }) {
   const { can } = useSite();
+  const [showGoals, setShowGoals] = useState(false);
   const t = calc(items, { days: 1 });
   const w = calc(items, { days: 7 });
   const now = new Date();
@@ -122,6 +128,25 @@ export default function Home({ user, items, days, setDays, goBudget, goLoans, qu
           🎯 Set a monthly budget and get alerts <span>›</span>
         </button>
       )}
+
+      <FeatureGate feature="budgetAlerts" label="Budget alerts">
+        <div className="ex-card ex-gap-card">
+          <BudgetAlerts items={items} budget={budget} goBudget={goBudget} />
+        </div>
+      </FeatureGate>
+
+      <div className="ex-feature-row">
+        <FeatureGate feature="streak" label="7-day spending streak">
+          <StreakCard items={items} />
+        </FeatureGate>
+        <FeatureGate feature="savingsGoals" label="Savings goals">
+          <button className="ex-card ex-goals-launch" onClick={() => setShowGoals(true)}>
+            <small>SAVINGS GOALS</small>
+            <b>Track what you're saving for</b>
+            <span>Open goals →</span>
+          </button>
+        </FeatureGate>
+      </div>
       {can("loans") && loanSum && (Number(loanSum.toReceive) > 0 || Number(loanSum.toPay) > 0 || Number(loanSum.overdue) > 0) && (
         <button className="ex-budget-cta ex-loan-cta" onClick={goLoans}>
           🤝 Friends · {fmt(loanSum.toReceive)} to receive / {fmt(loanSum.toPay)} to pay
@@ -158,6 +183,11 @@ export default function Home({ user, items, days, setDays, goBudget, goLoans, qu
 
       <Insights items={items} />
 
+      <FeatureGate feature="expenseCalendar" label="Expense calendar">
+        <h3>Expense calendar</h3>
+        <ExpenseCalendar items={items} />
+      </FeatureGate>
+
       <h3>Spending trend</h3>
       <Chips days={days} setDays={setDays} />
       <div className="ex-card">
@@ -186,6 +216,8 @@ export default function Home({ user, items, days, setDays, goBudget, goLoans, qu
           );
         })}
       </div>
+
+      <SavingsGoals open={showGoals} onClose={() => setShowGoals(false)} showToast={showToast} />
     </div>
   );
 }

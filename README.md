@@ -11,6 +11,11 @@ notifications. Visitors see the public site until they log in; the five-tab dash
 is unchanged and still uses hash routing (`#/home`, `#/expenses`, `#/budget`, `#/loans`,
 `#/total`, with Profile in the avatar menu).
 
+**v2.4** makes admin accounts open `/admin` from the same shared login form and
+adds five quick wins: adjustable budget alerts, cloud-synced savings goals, an
+expense calendar, CSV/PDF export and a 7-day spending streak. Each has its own
+admin feature switch.
+
 ## Features
 
 ### Core
@@ -54,6 +59,14 @@ is unchanged and still uses hash routing (`#/home`, `#/expenses`, `#/budget`, `#
 23. **Installable app** – full PWA manifest (192/512 icons, maskable icons, shortcuts), service worker with offline app shell, and an “Install app” button that uses the native `beforeinstallprompt` flow.
 24. **Donations** – a public Donate page with copy-to-clipboard eSewa ID/account name and bank details (bank, account, branch, SWIFT/IFSC), plus optional QR and a signed-in pledge tracker. Details come from environment variables; placeholders are clearly flagged until replaced.
 25. **Device notifications** – real Web Push with VAPID keys, subscription stored per device, a Test button, and a secured daily cron that sends deduplicated alerts for budget limits, overdue friend loans and recurring expenses due.
+
+### Added in v2.4
+26. **Shared admin login** – sign in once from `/login`; admin accounts open `/admin`, everyone else opens the dashboard.
+27. **Budget alerts** – choose a 70/80/90/100% warning level, see near-limit categories and a month-end forecast.
+28. **Savings goals** – cloud-synced targets with saved amounts, deadlines, progress bars and contributions.
+29. **Expense calendar** – tap any date to review that day's spending, with month navigation.
+30. **CSV & PDF export** – download the current report as a spreadsheet or open a print-ready PDF view.
+31. **7-day spending streak** – a simple daily logging habit tracker on Home.
 
 > No SEO tool can guarantee a #1 ranking. This site implements the technical and content
 > groundwork (crawlability, metadata, structured data, fast static assets); search engines

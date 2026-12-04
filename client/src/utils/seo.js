@@ -38,9 +38,13 @@ const FEATURE_LIST = [
   "Split bills",
   "Recurring expenses",
   "Reports with bar, line and pie charts",
+  "Budget alerts with a custom warning level",
+  "Savings goals with progress tracking",
+  "Expense calendar with daily totals",
+  "CSV and print-ready PDF export",
+  "7-day spending streak",
   "Web push notifications",
   "Installable PWA for Android and iOS",
-  "JSON and CSV data export",
 ];
 
 export const PAGES = {

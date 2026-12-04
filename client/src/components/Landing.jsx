@@ -8,6 +8,8 @@ const FEATURES = [
   ["📊", "Reports that make sense", "Daily to ten-year charts, month navigation, custom ranges and a six-month comparison."],
   ["✂️", "Split a bill", "Split dinner or rent with friends and create their IOUs in one tap."],
   ["🔔", "Device reminders", "Get push alerts for budget limits, overdue loans and recurring expenses."],
+  ["💰", "Savings goals", "Name what you're saving for, add money and watch the progress bar grow."],
+  ["📅", "Calendar & export", "Review spending by date, then save a CSV or print-ready PDF report."],
 ];
 
 export default function Landing({ go }) {

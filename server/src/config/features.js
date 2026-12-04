@@ -11,6 +11,11 @@ export const FEATURES = {
   donations: "Donations",
   notifications: "Device notifications",
   install: "Installable app",
+  budgetAlerts: "Budget alerts",
+  savingsGoals: "Savings goals",
+  expenseCalendar: "Expense calendar",
+  exports: "CSV & PDF export",
+  streak: "7-day spending streak",
 };
 
 export const FEATURE_KEYS = Object.keys(FEATURES);

@@ -6,8 +6,11 @@ import { calc } from "../utils/calc";
 import { shiftMonth, monthName } from "../utils/dates";
 import { fmt, todayStr } from "../utils/helpers";
 import { deltaPct, pct, sumMoney } from "../utils/money";
+import { downloadCsv, printReport } from "../utils/exports";
+import { useSite } from "../context/SiteContext";
 
 export default function Total({ items, days, setDays }) {
+  const { can } = useSite();
   const [month, setMonth] = useState(null);
   const [custom, setCustom] = useState(null);
   const [showCustom, setShowCustom] = useState(false);
@@ -37,6 +40,12 @@ export default function Total({ items, days, setDays }) {
             onClick={() => { setMonth(null); setCustom(null); setShowCustom(false); setDays(d); }}>{l}</button>
         ))}
         <button className={custom ? "on" : ""} onClick={() => setShowCustom((v) => !v)}>🧮 Custom</button>
+        {can("exports") ? (
+          <>
+            <button onClick={() => downloadCsv(p.inRange, `kharcha-report-${todayStr()}.csv`)} disabled={!p.inRange.length}>⬇️ CSV</button>
+            <button onClick={() => printReport(p.inRange, "Spending report")} disabled={!p.inRange.length}>🖨️ PDF</button>
+          </>
+        ) : <button disabled title="Export is off">🔒 Export</button>}
       </div>
       {showCustom && (
         <div className="ex-card ex-custom-range">

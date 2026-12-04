@@ -53,6 +53,23 @@ export const validateExpense = (b = {}) => {
   };
 };
 
+export const validateGoal = (b = {}) => {
+  const name = String(b.name || "").trim().slice(0, 60);
+  if (!name) return { error: "Name your savings goal." };
+  const target = round2(Number(b.target));
+  if (!(target > 0) || target > 1e9) return { error: "Enter a valid target amount." };
+  const saved = b.saved === undefined || b.saved === null || b.saved === "" ? 0 : round2(Number(b.saved));
+  if (!Number.isFinite(saved) || saved < 0 || saved > 1e9) return { error: "Enter a valid saved amount." };
+  let deadline = null;
+  if (b.deadline) {
+    if (!isDate(b.deadline)) return { error: "Choose a valid deadline." };
+    deadline = b.deadline;
+  }
+  return {
+    data: { name, target, saved, deadline, note: String(b.note || "").trim().slice(0, 160) },
+  };
+};
+
 export const validateBudget = (b = {}) => {
   const overall = Number(b.overall || 0);
   if (!Number.isFinite(overall) || overall < 0 || overall > 1e9) return { error: "Enter a valid overall budget." };

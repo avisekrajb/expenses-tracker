@@ -10,6 +10,9 @@ const FEATURE_LABELS = {
   receipts: "Receipt photos", tags: "Tags & search", splitBills: "Split bills",
   recurring: "Recurring", donations: "Donations",
   notifications: "Device notifications", install: "Installable app",
+  budgetAlerts: "Budget alerts", savingsGoals: "Savings goals",
+  expenseCalendar: "Expense calendar", exports: "CSV & PDF export",
+  streak: "7-day spending streak",
 };
 const DONATION_FIELDS = [
   ["esewaId", "eSewa ID"], ["esewaName", "eSewa account name"],

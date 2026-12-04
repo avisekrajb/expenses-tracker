@@ -9,6 +9,7 @@ const GROUPS = [
       ["Custom date ranges", "Pick any from/to window and compare the last six months."],
       ["Bar, line and pie charts", "See categories, trends and your biggest spending days."],
       ["Insights", "Month-over-month change, daily average and projected spend."],
+      ["Expense calendar", "See each day's spending on a calendar and tap any date for details."],
     ],
   },
   {
@@ -18,6 +19,9 @@ const GROUPS = [
       ["Daily allowance", "See how much you can safely spend for the rest of the month."],
       ["Tags & search", "Label expenses and find them by note, category or tag."],
       ["Recurring expenses", "Add all this month’s repeats with one tap."],
+      ["Budget alerts", "Choose a warning level and get clear, friendly overspend alerts."],
+      ["Savings goals", "Set a target, add money and watch your progress in real time."],
+      ["7-day streak", "Build a daily logging habit with a simple seven-day streak."],
     ],
   },
   {
@@ -35,7 +39,7 @@ const GROUPS = [
       ["Simple password login", "One secure password takes you straight to your dashboard."],
       ["Device notifications", "Web Push works even when the tab is closed."],
       ["Installable app", "Add Kharcha to your home screen and use it offline."],
-      ["JSON & CSV export", "Your data is always yours to take."],
+      ["CSV & PDF export", "Download a spreadsheet or save a print-ready report as PDF."],
     ],
   },
 ];
