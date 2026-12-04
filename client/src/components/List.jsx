@@ -4,6 +4,7 @@ import { CATS, catOf } from "../utils/categories";
 import { fmt, r2, todayStr } from "../utils/helpers";
 import { useSite } from "../context/SiteContext";
 import { downloadCsv, printReport } from "../utils/exports";
+import ExportRequest from "./ExportRequest";
 
 export default function List({ items, del, edit, split }) {
   const { can } = useSite();
@@ -61,7 +62,7 @@ export default function List({ items, del, edit, split }) {
             <button className="ex-tool" onClick={exportCsv} disabled={!shown.length}>⬇️ CSV</button>
             <button className="ex-tool" onClick={exportPdf} disabled={!shown.length}>🖨️ PDF</button>
           </>
-        ) : <button className="ex-tool" disabled title="Export is off">🔒 Export</button>}
+        ) : <ExportRequest className="ex-tool" />}
         {filtered && <button className="ex-tool clear" onClick={clearAll}>Clear</button>}
       </div>
 

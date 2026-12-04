@@ -8,6 +8,7 @@ import { fmt, todayStr } from "../utils/helpers";
 import { deltaPct, pct, sumMoney } from "../utils/money";
 import { downloadCsv, printReport } from "../utils/exports";
 import { useSite } from "../context/SiteContext";
+import ExportRequest from "./ExportRequest";
 
 export default function Total({ items, days, setDays }) {
   const { can } = useSite();
@@ -45,7 +46,7 @@ export default function Total({ items, days, setDays }) {
             <button onClick={() => downloadCsv(p.inRange, `kharcha-report-${todayStr()}.csv`)} disabled={!p.inRange.length}>⬇️ CSV</button>
             <button onClick={() => printReport(p.inRange, "Spending report")} disabled={!p.inRange.length}>🖨️ PDF</button>
           </>
-        ) : <button disabled title="Export is off">🔒 Export</button>}
+        ) : <ExportRequest />}
       </div>
       {showCustom && (
         <div className="ex-card ex-custom-range">
