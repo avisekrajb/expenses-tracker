@@ -10,6 +10,7 @@ const settingsSchema = new mongoose.Schema(
     contact: {
       email: { type: String, default: "" },
       phone: { type: String, default: "" },
+      whatsapp: { type: String, default: "" },
       address: { type: String, default: "" },
       responseTime: { type: String, default: "" },
     },

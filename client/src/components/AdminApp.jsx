@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useSite } from "../context/SiteContext";
 import { useSEO } from "../utils/seo";
@@ -47,6 +47,9 @@ export default function AdminApp() {
   const [notice, setNotice] = useState({ title: "Kharcha update", message: "" });
   const [noticeImage, setNoticeImage] = useState(null);
   const [noticePreview, setNoticePreview] = useState("");
+  const [wa, setWa] = useState({ state: "loading", detail: "", dailyLimit: 8, hardMaxPerDay: 10 });
+  const [waQr, setWaQr] = useState("");
+  const [waQrImg, setWaQrImg] = useState("");
   const [neon, setNeon] = useState(false);
 
   useEffect(() => {
@@ -72,6 +75,21 @@ export default function AdminApp() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const loadWa = async () => {
+    try {
+      const s = await admin.waStatus();
+      setWa(s);
+      if (s?.qr) {
+        setWaQr(s.qr);
+        setWaQrImg('https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(s.qr));
+      } else {
+        const q = await admin.waQr().catch(() => null);
+        if (q?.qr) { setWaQr(q.qr); setWaQrImg('https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(q.qr)); }
+        else if (s?.state === 'connected') { setWaQr(''); setWaQrImg(''); }
+      }
+    } catch (e) { /* ignore */ }
+  };
+
   const load = async () => {
     if (!user?.isAdmin) return;
     try {
@@ -79,6 +97,7 @@ export default function AdminApp() {
         admin.settings(), admin.requests(), admin.overrides(), admin.donations(), admin.messages(), admin.announcements(),
       ]);
       setSettings(s); setRequests(r); setOverrides(o); setDonations(d); setMessages(m); setAnnouncements(a);
+      loadWa();
     } catch (e) { setMsg(e.message); }
   };
 
@@ -213,6 +232,34 @@ export default function AdminApp() {
               <div><b>{donations?.pendingCount ?? 0}</b><small>donations to review</small></div>
               <div><b>{messages.filter((m) => m.status === "new").length}</b><small>new messages</small></div>
               <div><b>{announcements.length}</b><small>notifications sent</small></div>
+            </div>
+
+            <h3 style={{marginTop:16}}>WhatsApp (Baileys)</h3>
+            <p className="ad-muted">Connect WhatsApp by scanning QR. Used for login/signup alerts and direct receipt sending. Max {wa.hardMaxPerDay || 10} messages per user per day (default {wa.dailyLimit || 8}).</p>
+            <div className="ad-list-row" style={{alignItems:'flex-start', gap:16, flexWrap:'wrap'}}>
+              <div style={{minWidth:220}}>
+                <div><b>Status:</b> {wa.state || 'unknown'}</div>
+                <small>{wa.detail || ''}</small>
+                {wa.me && <div><small>Connected number: {wa.me}</small></div>}
+                <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:10}}>
+                  <button type="button" className="pub-btn tiny" disabled={busy} onClick={() => run(async () => { const r = await admin.waConnect(false); setWa(r); if (r.qr) { setWaQr(r.qr); setWaQrImg('https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(r.qr)); } else { await loadWa(); } }, 'WhatsApp connect started.')}>Connect / Show QR</button>
+                  <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { const r = await admin.waConnect(true); setWa(r); if (r.qr) { setWaQr(r.qr); setWaQrImg('https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(r.qr)); } }, 'New QR requested.')}>New QR</button>
+                  <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { await admin.waDisconnect(false); await loadWa(); }, 'Disconnected.')}>Disconnect</button>
+                  <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { await admin.waDisconnect(true); setWaQr(''); setWaQrImg(''); await loadWa(); }, 'Logged out.')}>Logout</button>
+                  <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { await loadWa(); }, 'Status refreshed.')}>Refresh</button>
+                  <button type="button" className="pub-btn tiny" disabled={busy || wa.state !== 'connected'} onClick={() => run(async () => { const to = settings?.contact?.whatsapp || '9779824380896'; const r = await admin.waTest({ to, text: 'Kharcha test: WhatsApp connection works ✅' }); setMsg('Test sent to ' + r.to + '. Remaining today: ' + r.remaining); }, 'Test sent.')}>Send test</button>
+                </div>
+              </div>
+              <div style={{minWidth:260}}>
+                {waQrImg ? (
+                  <div style={{background:'#fff',padding:10,borderRadius:12,display:'inline-block'}}>
+                    <img src={waQrImg} alt="WhatsApp QR" width="260" height="260" style={{display:'block'}} />
+                    <small style={{display:'block',color:'#333',marginTop:8,maxWidth:260}}>Scan: WhatsApp → Linked devices → Link a device.</small>
+                  </div>
+                ) : (
+                  <div className="ad-muted" style={{padding:'16px 0'}}>{wa.state === 'connected' ? 'Connected. No QR needed.' : 'No QR yet. Click “Connect / Show QR”.'}</div>
+                )}
+              </div>
             </div>
           </section>
         )}
@@ -454,3 +501,4 @@ export default function AdminApp() {
     </div>
   );
 }
+

@@ -1,0 +1,172 @@
+import fs from "fs";
+import path from "path";
+import pino from "pino";
+import makeWASocket, {
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  useMultiFileAuthState,
+} from "@whiskeysockets/baileys";
+import User from "../models/User.js";
+
+const AUTH_DIR = process.env.WA_AUTH_DIR || path.join(process.cwd(), ".wa-auth");
+const MAX_PER_DAY = Math.max(1, Math.min(10, Number(process.env.WA_DAILY_LIMIT || 8)));
+const hardMax = 10;
+
+let sock = null;
+let qrData = null;
+let status = { state: "disconnected", detail: "Not connected", me: null, qr: null, updatedAt: null };
+let connecting = null;
+
+const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const cleanPhone = (v) => String(v || "").replace(/[^\d]/g, "");
+const jidFor = (phone) => {
+  const p = cleanPhone(phone);
+  return p ? `${p}@s.whatsapp.net` : "";
+};
+
+function setStatus(patch) {
+  status = { ...status, ...patch, updatedAt: new Date().toISOString() };
+}
+
+export function whatsappStatus() {
+  return { ...status, hasQr: Boolean(qrData), dailyLimit: MAX_PER_DAY, hardMaxPerDay: hardMax };
+}
+
+export function whatsappQr() {
+  return qrData;
+}
+
+async function ensureAuthDir() {
+  fs.mkdirSync(AUTH_DIR, { recursive: true });
+}
+
+export async function connectWhatsApp({ forceNew = false } = {}) {
+  if (sock && status.state === "connected") return whatsappStatus();
+  if (connecting) return connecting;
+  connecting = (async () => {
+    await ensureAuthDir();
+    if (forceNew) {
+      try { fs.rmSync(AUTH_DIR, { recursive: true, force: true }); } catch {}
+      await ensureAuthDir();
+    }
+    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+    const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+    sock = makeWASocket({
+      version,
+      auth: state,
+      printQRInTerminal: false,
+      logger: pino({ level: "silent" }),
+      browser: ["Kharcha", "Chrome", "1.0"],
+      syncFullHistory: false,
+      markOnlineOnConnect: false,
+    });
+
+    sock.ev.on("creds.update", saveCreds);
+    sock.ev.on("connection.update", (u) => {
+      const { connection, lastDisconnect, qr } = u;
+      if (qr) {
+        qrData = qr;
+        setStatus({ state: "qr", detail: "Scan this QR in WhatsApp (Linked Devices).", qr, me: null });
+      }
+      if (connection === "open") {
+        qrData = null;
+        const me = sock?.user?.id?.split(":")[0] || sock?.user?.id || null;
+        setStatus({ state: "connected", detail: "WhatsApp connected.", qr: null, me });
+      }
+      if (connection === "close") {
+        const code = lastDisconnect?.error?.output?.statusCode;
+        const loggedOut = code === DisconnectReason.loggedOut;
+        qrData = null;
+        sock = null;
+        setStatus({ state: loggedOut ? "logged_out" : "disconnected", detail: loggedOut ? "Logged out. Scan QR again." : `Disconnected (${code || "unknown"}).`, qr: null, me: null });
+        if (!loggedOut) {
+          setTimeout(() => { connectWhatsApp().catch(() => {}); }, 3000);
+        }
+      }
+    });
+    setStatus({ state: "connecting", detail: "Connecting to WhatsApp...", qr: null });
+    return whatsappStatus();
+  })().finally(() => { connecting = null; });
+  return connecting;
+}
+
+export async function disconnectWhatsApp({ logout = false } = {}) {
+  try { if (logout && sock) await sock.logout(); } catch {}
+  try { sock?.end?.(new Error("disconnect")); } catch {}
+  sock = null;
+  qrData = null;
+  if (logout) {
+    try { fs.rmSync(AUTH_DIR, { recursive: true, force: true }); } catch {}
+  }
+  setStatus({ state: "disconnected", detail: logout ? "Logged out and session cleared." : "Disconnected.", qr: null, me: null });
+  return whatsappStatus();
+}
+
+async function canSendForUser(userId) {
+  if (!userId) return { ok: true, remaining: MAX_PER_DAY };
+  const user = await User.findById(userId).select("waDay waCount");
+  if (!user) return { ok: false, reason: "User not found." };
+  const today = ymd();
+  const count = user.waDay === today ? Number(user.waCount || 0) : 0;
+  const limit = Math.min(MAX_PER_DAY, hardMax);
+  if (count >= limit) return { ok: false, reason: `Daily WhatsApp limit reached (${limit}/day).`, remaining: 0, count, limit };
+  return { ok: true, remaining: limit - count, count, limit, user };
+}
+
+async function markSent(userId) {
+  if (!userId) return;
+  const today = ymd();
+  const user = await User.findById(userId).select("waDay waCount");
+  if (!user) return;
+  const sameDay = user.waDay === today;
+  user.waDay = today;
+  user.waCount = sameDay ? Number(user.waCount || 0) + 1 : 1;
+  await user.save();
+}
+
+async function ensureConnected() {
+  if (sock && status.state === "connected") return;
+  await connectWhatsApp();
+  const start = Date.now();
+  while (Date.now() - start < 8000) {
+    if (sock && status.state === "connected") return;
+    if (status.state === "qr") throw new Error("WhatsApp not connected. Ask admin to scan the QR.");
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  if (!(sock && status.state === "connected")) throw new Error(status.detail || "WhatsApp not connected.");
+}
+
+export async function sendWhatsAppText({ to, text, userId = null, kind = "general" }) {
+  const phone = cleanPhone(to);
+  if (!phone) throw new Error("Valid WhatsApp number is required.");
+  if (!String(text || "").trim()) throw new Error("Message is empty.");
+  const limit = await canSendForUser(userId);
+  if (!limit.ok) throw new Error(limit.reason);
+  await ensureConnected();
+  const jid = jidFor(phone);
+  await sock.sendMessage(jid, { text: String(text).slice(0, 4000) });
+  await markSent(userId);
+  return { ok: true, to: phone, kind, remaining: Math.max(0, (limit.remaining ?? MAX_PER_DAY) - 1) };
+}
+
+export async function sendWhatsAppDocument({ to, fileBuffer, fileName, mimeType = "application/octet-stream", caption = "", userId = null, kind = "document" }) {
+  const phone = cleanPhone(to);
+  if (!phone) throw new Error("Valid WhatsApp number is required.");
+  if (!fileBuffer || !fileBuffer.length) throw new Error("File is empty.");
+  const limit = await canSendForUser(userId);
+  if (!limit.ok) throw new Error(limit.reason);
+  await ensureConnected();
+  const jid = jidFor(phone);
+  await sock.sendMessage(jid, {
+    document: Buffer.isBuffer(fileBuffer) ? fileBuffer : Buffer.from(fileBuffer),
+    mimetype: mimeType,
+    fileName: fileName || "kharcha-report",
+    caption: String(caption || "").slice(0, 1000),
+  });
+  await markSent(userId);
+  return { ok: true, to: phone, kind, remaining: Math.max(0, (limit.remaining ?? MAX_PER_DAY) - 1) };
+}
+
+export function waDailyLimit() {
+  return { limit: Math.min(MAX_PER_DAY, hardMax), hardMax };
+}

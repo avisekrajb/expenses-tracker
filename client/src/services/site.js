@@ -33,4 +33,9 @@ export const admin = {
   announcements: () => api.get("/admin/announcements").then((r) => r.data),
   sendAnnouncement: (form) => api.post("/admin/announcements", form).then((r) => r.data),
   deleteAnnouncement: (id) => api.delete(`/admin/announcements/${id}`).then((r) => r.data),
+  waStatus: () => api.get("/admin/whatsapp/status").then((r) => r.data),
+  waQr: () => api.get("/admin/whatsapp/qr").then((r) => r.data),
+  waConnect: (forceNew = false) => api.post("/admin/whatsapp/connect", { forceNew }).then((r) => r.data),
+  waDisconnect: (logout = false) => api.post("/admin/whatsapp/disconnect", { logout }).then((r) => r.data),
+  waTest: (payload = {}) => api.post("/admin/whatsapp/test", payload).then((r) => r.data),
 };

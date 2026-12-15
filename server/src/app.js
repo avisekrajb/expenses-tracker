@@ -17,6 +17,7 @@ import cronRoutes from "./routes/cronRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import featureRoutes from "./routes/featureRoutes.js";
 import contactRoutes from "./routes/contactRoutes.js";
+import whatsappRoutes from "./routes/whatsappRoutes.js";
 import { publicConfig } from "./controllers/configController.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 
@@ -54,6 +55,7 @@ app.use("/api/contact", contactRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/donations", donationRoutes);
 app.use("/api/cron", cronRoutes);
+app.use("/api/whatsapp", whatsappRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/budgets", budgetRoutes);

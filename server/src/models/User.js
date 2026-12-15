@@ -7,6 +7,9 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, select: false },
     photo: { type: String, default: null },
     photoPublicId: { type: String, default: null },
+    whatsapp: { type: String, default: "" },
+    waDay: { type: String, default: "" }, // YYYY-MM-DD
+    waCount: { type: Number, default: 0 },
   },
   {
     timestamps: true,

@@ -5,6 +5,8 @@ import { signToken } from "../utils/jwt.js";
 import { validateSignup } from "../utils/validate.js";
 import { uploadImage, destroyImage } from "../config/cloudinary.js";
 import { ensureAdmin, isAdminEmail } from "../services/admin.js";
+import { sendWhatsAppText } from "../services/whatsapp.js";
+import { getSettings } from "../services/siteSettings.js";
 
 export const signup = asyncHandler(async (req, res) => {
   await ensureAdmin();
@@ -12,7 +14,17 @@ export const signup = asyncHandler(async (req, res) => {
   if (err) throw new HttpError(400, err);
   const email = req.body.email.trim().toLowerCase();
   if (await User.exists({ email })) throw new HttpError(409, "This email is already registered. Log in instead.");
-  await User.create({ name: req.body.name.trim().slice(0, 60), email, password: await hashPassword(req.body.password) });
+  const whatsapp = String(req.body?.whatsapp || "").replace(/[^\d]/g, "").slice(0, 20);
+  const user = await User.create({ name: req.body.name.trim().slice(0, 60), email, password: await hashPassword(req.body.password), whatsapp });
+  // Optional WhatsApp confirmation (only if user provided number and WA is connected). Never blocks signup.
+  if (whatsapp) {
+    sendWhatsAppText({
+      to: whatsapp,
+      userId: user.id,
+      kind: "signup",
+      text: `Kharcha: Welcome ${user.name}! Your account was created successfully. You can now track expenses, budgets, and receipts.`,
+    }).catch(() => {});
+  }
   res.status(201).json({ ok: true });
 });
 
@@ -23,6 +35,16 @@ export const login = asyncHandler(async (req, res) => {
   if (!user || !(await comparePassword(req.body?.password, user.password))) throw new HttpError(401, "Wrong email or password.");
   const safe = user.toJSON();
   safe.isAdmin = isAdminEmail(user.email);
+  // Optional login alert (max 5-10/day total per user enforced by WhatsApp service). Never blocks login.
+  const to = user.whatsapp || "";
+  if (to) {
+    sendWhatsAppText({
+      to,
+      userId: user.id,
+      kind: "login",
+      text: `Kharcha: Login successful for ${user.name}. If this wasn't you, please change your password.`,
+    }).catch(() => {});
+  }
   res.json({ token: signToken(user.id), user: safe });
 });
 
