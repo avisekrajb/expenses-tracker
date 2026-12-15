@@ -10,7 +10,14 @@ import {
 } from "@whiskeysockets/baileys";
 import User from "../models/User.js";
 
-const AUTH_DIR = process.env.WA_AUTH_DIR || path.join(process.cwd(), ".wa-auth");
+function pickAuthDir() {
+  const preferred = process.env.WA_AUTH_DIR || (process.env.VERCEL ? path.join("/tmp", "wa-auth") : path.join(process.cwd(), ".wa-auth"));
+  try { fs.mkdirSync(preferred, { recursive: true }); return preferred; } catch {}
+  const fallback = path.join(process.env.TMPDIR || process.env.TEMP || "/tmp", "wa-auth");
+  try { fs.mkdirSync(fallback, { recursive: true }); return fallback; } catch {}
+  return preferred;
+}
+const AUTH_DIR = pickAuthDir();
 const MAX_PER_DAY = Math.max(1, Math.min(10, Number(process.env.WA_DAILY_LIMIT || 8)));
 const hardMax = 10;
 
