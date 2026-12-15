@@ -3,11 +3,11 @@ import Empty from "./Empty";
 import { CATS, catOf } from "../utils/categories";
 import { fmt, r2, todayStr } from "../utils/helpers";
 import { useSite } from "../context/SiteContext";
-import { downloadCsv, printReport, downloadReceiptsPdf } from "../utils/exports";
+import { downloadCsv, printReport, downloadReceiptsPdf, downloadReceiptsFile, csvBlob, waLink, cleanPhone } from "../utils/exports";
 import ExportRequest from "./ExportRequest";
 
 export default function List({ items, del, edit, split }) {
-  const { can } = useSite();
+  const { can, config } = useSite();
   const [q, setQ] = useState("");
   const [f, setF] = useState("All");
   const [tag, setTag] = useState("");
@@ -17,6 +17,8 @@ export default function List({ items, del, edit, split }) {
   const [max, setMax] = useState("");
   const [openFilters, setOpenFilters] = useState(false);
   const [view, setView] = useState(null);
+  const [waOpen, setWaOpen] = useState(false);
+  const [waPhone, setWaPhone] = useState("");
 
   const effectiveTag = can("tags") ? tag : "";
   const shown = useMemo(() => {
@@ -47,6 +49,50 @@ export default function List({ items, del, edit, split }) {
   const exportPdf = () => printReport(shown, "Expense report");
   const exportReceipts = () => downloadReceiptsPdf(shown, "All receipts");
   const hasReceipts = shown.some((e) => e.receipt);
+  const defaultWa = cleanPhone(config?.contact?.whatsapp || "9779824380896");
+
+  const openWhatsAppSend = () => {
+    setWaPhone((p) => p || defaultWa);
+    setWaOpen(true);
+  };
+
+  const sendWhatsApp = async (format) => {
+    const phone = cleanPhone(waPhone);
+    if (!phone) return alert("Enter a WhatsApp number with country code.");
+    const title = "Kharcha receipts";
+    let file;
+    let text = `Kharcha report (${shown.length} records)`;
+    if (format === "receipts") {
+      const out = downloadReceiptsFile(shown, `kharcha-receipts-${todayStr()}.html`, title);
+      if (!out) return alert("No receipts found in the current view.");
+      file = new File([out.blob], out.name, { type: "text/html" });
+      text = `Kharcha receipts (${out.count} receipt${out.count === 1 ? "" : "s"}). PDF/print file attached.`;
+    } else if (format === "csv") {
+      const blob = csvBlob(shown);
+      if (!shown.length) return;
+      file = new File([blob], `kharcha-expenses-${todayStr()}.csv`, { type: "text/csv" });
+      text = `Kharcha expenses CSV (${shown.length} records).`;
+    } else {
+      // PDF/report: open print view and also open WhatsApp chat.
+      printReport(shown, "Expense report");
+      window.open(waLink(phone, `Kharcha expense report (${shown.length} records, total ${fmt(total)}). I am sharing the PDF report.`), "_blank", "noopener");
+      setWaOpen(false);
+      return;
+    }
+
+    // Mobile: share actual file to WhatsApp/app chooser when supported.
+    if (file && navigator.canShare?.({ files: [file] }) && navigator.share) {
+      try {
+        await navigator.share({ files: [file], title: "Kharcha receipts", text });
+        setWaOpen(false);
+        return;
+      } catch {
+        // user cancelled or share failed; fall back to WhatsApp link
+      }
+    }
+    window.open(waLink(phone, text + " (file downloaded on my device)."), "_blank", "noopener");
+    setWaOpen(false);
+  };
 
   return (
     <div className="ex-page">
@@ -66,6 +112,11 @@ export default function List({ items, del, edit, split }) {
             {can("receipts") && (
               <button className="ex-tool" onClick={exportReceipts} disabled={!hasReceipts} title="Download all receipts as PDF">
                 📥 Receipts
+              </button>
+            )}
+            {can("receipts") && (
+              <button className="ex-tool" onClick={openWhatsAppSend} disabled={!shown.length} title="Send receipts/report on WhatsApp">
+                🟢 WhatsApp
               </button>
             )}
           </>
@@ -142,6 +193,28 @@ export default function List({ items, del, edit, split }) {
         <div className="ex-overlay ex-receipt-view" onClick={() => setView(null)}>
           <img src={view} alt="Receipt" onClick={(e) => e.stopPropagation()} />
           <button className="ex-btn plain" onClick={() => setView(null)}>Close</button>
+        </div>
+      )}
+
+      {waOpen && (
+        <div className="ex-overlay" onClick={() => setWaOpen(false)}>
+          <div className="ex-card ex-wa-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ex-between">
+              <b>Send on WhatsApp</b>
+              <button className="ex-tool clear" onClick={() => setWaOpen(false)}>Close</button>
+            </div>
+            <small>Enter the WhatsApp number (with country code), then choose what to send.</small>
+            <label>
+              <small>WhatsApp number</small>
+              <input inputMode="tel" placeholder="9779824380896" value={waPhone} onChange={(e) => setWaPhone(e.target.value)} />
+            </label>
+            <div className="ex-wa-actions">
+              <button className="ex-btn" onClick={() => sendWhatsApp("receipts")} disabled={!hasReceipts}>Send receipts (all)</button>
+              <button className="ex-btn plain" onClick={() => sendWhatsApp("pdf")} disabled={!shown.length}>Send report PDF</button>
+              <button className="ex-btn plain" onClick={() => sendWhatsApp("csv")} disabled={!shown.length}>Send CSV</button>
+            </div>
+            <small className="ex-muted">On mobile, your share sheet can attach the file to WhatsApp. On desktop, the file downloads and WhatsApp opens with a message.</small>
+          </div>
         </div>
       )}
     </div>

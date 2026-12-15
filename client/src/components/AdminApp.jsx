@@ -235,9 +235,9 @@ export default function AdminApp() {
 
             <h3>Contact details</h3>
             <div className="ad-grid">
-              {["email", "phone", "address", "responseTime"].map((key) => (
-                <Row key={key} label={key}>
-                  <input defaultValue={settings.contact[key]} onBlur={(e) =>
+              {["email", "phone", "whatsapp", "address", "responseTime"].map((key) => (
+                <Row key={key} label={key === "whatsapp" ? "WhatsApp number (with country code)" : key}>
+                  <input defaultValue={settings.contact[key]} placeholder={key === "whatsapp" ? "9779824380896" : ""} onBlur={(e) =>
                     saveSetting({ contact: { [key]: e.target.value } })} />
                 </Row>
               ))}

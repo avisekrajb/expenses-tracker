@@ -35,6 +35,7 @@ export async function getSettings() {
     contact: {
       email: clean(doc.contact?.email, 200) || "hello@kharcha.app",
       phone: clean(doc.contact?.phone, 100),
+      whatsapp: clean(doc.contact?.whatsapp, 40) || "9779824380896",
       address: clean(doc.contact?.address, 300),
       responseTime: clean(doc.contact?.responseTime, 100),
     },
@@ -58,7 +59,7 @@ export async function getSettings() {
 export async function updateSettings(patch = {}) {
   const $set = {};
   if ("logoUrl" in patch) $set.logoUrl = clean(patch.logoUrl, 1000);
-  for (const key of ["email", "phone", "address", "responseTime"]) {
+  for (const key of ["email", "phone", "whatsapp", "address", "responseTime"]) {
     if (key in (patch.contact || {})) $set[`contact.${key}`] = clean(patch.contact[key], key === "address" ? 300 : 200);
   }
   if ("tagline" in (patch.footer || {})) $set["footer.tagline"] = clean(patch.footer.tagline, 300);

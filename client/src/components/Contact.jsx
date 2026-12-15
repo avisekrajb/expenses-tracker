@@ -47,6 +47,13 @@ export default function Contact({ contact }) {
           <div className="pub-contact-info">
             <article><h3>Email</h3><p>{support}</p><small>{contact?.responseTime || "Usually replied to within two days."}</small></article>
             {contact?.phone && <article><h3>Phone</h3><p>{contact.phone}</p><small>Reachable during Nepal business hours.</small></article>}
+            {contact?.whatsapp && (
+              <article>
+                <h3>WhatsApp</h3>
+                <p><a href={`https://wa.me/${String(contact.whatsapp).replace(/[^\d]/g, "")}`} target="_blank" rel="noreferrer noopener">+{String(contact.whatsapp).replace(/[^\d]/g, "")}</a></p>
+                <small>Send receipts or questions on WhatsApp (fastest).</small>
+              </article>
+            )}
             <article><h3>Based in</h3><p>{contact?.address || "Kathmandu, Nepal 🇳🇵"}</p><small>Built for local budgets, usable anywhere.</small></article>
             <article><h3>Security</h3><p>Found a vulnerability?</p><small>Email with the subject “Security” and we’ll respond quickly.</small></article>
           </div>

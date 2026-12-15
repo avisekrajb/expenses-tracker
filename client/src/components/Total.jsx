@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+﻿import React, { useState, useMemo } from "react";
 import { BarChart, Bar, LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import Pie3, { Tip } from "./Pie3";
 import { PERIODS } from "../utils/periods";
@@ -6,19 +6,55 @@ import { calc } from "../utils/calc";
 import { shiftMonth, monthName } from "../utils/dates";
 import { fmt, todayStr } from "../utils/helpers";
 import { deltaPct, pct, sumMoney } from "../utils/money";
-import { downloadCsv, printReport, downloadReceiptsPdf } from "../utils/exports";
+import { downloadCsv, printReport, downloadReceiptsPdf, downloadReceiptsFile, csvBlob, waLink, cleanPhone } from "../utils/exports";
 import { useSite } from "../context/SiteContext";
 import ExportRequest from "./ExportRequest";
 
 export default function Total({ items, days, setDays }) {
-  const { can } = useSite();
+  const { can, config } = useSite();
   const [month, setMonth] = useState(null);
   const [custom, setCustom] = useState(null);
   const [showCustom, setShowCustom] = useState(false);
+  const [waOpen, setWaOpen] = useState(false);
+  const [waPhone, setWaPhone] = useState("");
   const p = useMemo(() => calc(items, custom || (month ? { month } : { days })), [items, days, month, custom]);
   const thisMonth = todayStr().slice(0, 7);
   const barData = p.days === 1 ? p.byCat.map((c) => ({ date: c.name, total: c.value })) : p.byDay;
   const unit = p.monthly ? "month" : "day";
+  const hasReceipts = p.inRange.some((e) => e.receipt);
+  const defaultWa = cleanPhone(config?.contact?.whatsapp || "9779824380896");
+
+  const sendWhatsApp = async (format) => {
+    const phone = cleanPhone(waPhone);
+    if (!phone) return alert("Enter a WhatsApp number with country code.");
+    if (format === "receipts") {
+      const out = downloadReceiptsFile(p.inRange, `kharcha-receipts-${todayStr()}.html`, "Kharcha receipts");
+      if (!out) return alert("No receipts found in this report.");
+      const file = new File([out.blob], out.name, { type: "text/html" });
+      const text = `Kharcha receipts (${out.count} receipt${out.count === 1 ? "" : "s"}).`;
+      if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+        try { await navigator.share({ files: [file], title: "Kharcha receipts", text }); setWaOpen(false); return; } catch {}
+      }
+      window.open(waLink(phone, text + " (file downloaded on my device)."), "_blank", "noopener");
+      setWaOpen(false);
+      return;
+    }
+    if (format === "csv") {
+      const blob = csvBlob(p.inRange);
+      const file = new File([blob], `kharcha-report-${todayStr()}.csv`, { type: "text/csv" });
+      const text = `Kharcha report CSV (${p.inRange.length} records).`;
+      if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+        try { await navigator.share({ files: [file], title: "Kharcha report", text }); setWaOpen(false); return; } catch {}
+      }
+      downloadCsv(p.inRange, `kharcha-report-${todayStr()}.csv`);
+      window.open(waLink(phone, text + " (file downloaded on my device)."), "_blank", "noopener");
+      setWaOpen(false);
+      return;
+    }
+    printReport(p.inRange, "Spending report");
+    window.open(waLink(phone, `Kharcha expense report (${p.inRange.length} records, total ${fmt(p.total)}). I am sharing the PDF report.`), "_blank", "noopener");
+    setWaOpen(false);
+  };
 
   const comparison = useMemo(() => {
     const out = [];
@@ -46,7 +82,10 @@ export default function Total({ items, days, setDays }) {
             <button onClick={() => downloadCsv(p.inRange, `kharcha-report-${todayStr()}.csv`)} disabled={!p.inRange.length}>⬇️ CSV</button>
             <button onClick={() => printReport(p.inRange, "Spending report")} disabled={!p.inRange.length}>🖨️ PDF</button>
             {can("receipts") && (
-              <button onClick={() => downloadReceiptsPdf(p.inRange, "All receipts")} disabled={!p.inRange.some((e) => e.receipt)} title="Download all receipts as PDF">📥 Receipts</button>
+              <button onClick={() => downloadReceiptsPdf(p.inRange, "All receipts")} disabled={!hasReceipts} title="Download all receipts as PDF">📥 Receipts</button>
+            )}
+            {can("receipts") && (
+              <button onClick={() => { setWaPhone((v) => v || defaultWa); setWaOpen(true); }} disabled={!p.inRange.length} title="Send on WhatsApp">🟢 WhatsApp</button>
             )}
           </>
         ) : <ExportRequest />}
@@ -140,6 +179,22 @@ export default function Total({ items, days, setDays }) {
         ))}
         <div className="ex-between ex-trow ex-sum"><span>Grand total</span><b>{fmt(p.total)}</b></div>
       </div>
+
+      {waOpen && (
+        <div className="ex-overlay" onClick={() => setWaOpen(false)}>
+          <div className="ex-card ex-wa-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ex-between"><b>Send on WhatsApp</b><button className="ex-tool clear" onClick={() => setWaOpen(false)}>Close</button></div>
+            <small>Enter WhatsApp number (with country code), then choose what to send.</small>
+            <label><small>WhatsApp number</small><input inputMode="tel" placeholder="9779824380896" value={waPhone} onChange={(e) => setWaPhone(e.target.value)} /></label>
+            <div className="ex-wa-actions">
+              <button className="ex-btn" onClick={() => sendWhatsApp("receipts")} disabled={!hasReceipts}>Send receipts (all)</button>
+              <button className="ex-btn plain" onClick={() => sendWhatsApp("pdf")} disabled={!p.inRange.length}>Send report PDF</button>
+              <button className="ex-btn plain" onClick={() => sendWhatsApp("csv")} disabled={!p.inRange.length}>Send CSV</button>
+            </div>
+            <small className="ex-muted">On mobile, the share sheet can attach the file to WhatsApp. On desktop, the file downloads and WhatsApp opens.</small>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

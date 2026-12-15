@@ -1,4 +1,4 @@
-import { todayStr } from "./helpers";
+﻿import { todayStr } from "./helpers";
 
 const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -14,13 +14,7 @@ const rowsFor = (items) => items.map((e) => [
   e.recurring ? "yes" : "",
 ]);
 
-export function downloadCsv(items, name = `kharcha-expenses-${todayStr()}.csv`) {
-  if (!items.length) return;
-  const lines = [
-    ["Date", "Category", "Amount (Rs)", "Description", "Tags", "Recurring"].map(cell).join(","),
-    ...rowsFor(items).map((row) => row.map(cell).join(",")),
-  ];
-  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+const downloadBlob = (blob, name) => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -29,6 +23,26 @@ export function downloadCsv(items, name = `kharcha-expenses-${todayStr()}.csv`) 
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { url, name };
+};
+
+export const cleanPhone = (v) => String(v || "").replace(/[^\d]/g, "");
+export const waLink = (phone, text = "") => {
+  const p = cleanPhone(phone);
+  return p ? `https://wa.me/${p}?text=${encodeURIComponent(text)}` : "";
+};
+
+export function csvBlob(items) {
+  const lines = [
+    ["Date", "Category", "Amount (Rs)", "Description", "Tags", "Recurring"].map(cell).join(","),
+    ...rowsFor(items).map((row) => row.map(cell).join(",")),
+  ];
+  return new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+}
+
+export function downloadCsv(items, name = `kharcha-expenses-${todayStr()}.csv`) {
+  if (!items.length) return;
+  downloadBlob(csvBlob(items), name);
 }
 
 // Opens a print-ready report. On phones, the share sheet offers "Save as PDF".
@@ -61,11 +75,7 @@ export function printReport(items, title = "Kharcha expense report") {
   setTimeout(() => win.print(), 300);
 }
 
-// Opens a print-ready PDF view containing every receipt image for the selected expenses.
-export function downloadReceiptsPdf(items, title = "Kharcha receipts") {
-  const withReceipt = items.filter((e) => e.receipt);
-  if (!withReceipt.length) return;
-  const cards = withReceipt.map((e) => `
+const receiptCards = (items) => items.map((e) => `
     <figure class="card">
       <img src="${escapeHtml(e.receipt)}" alt="Receipt for ${escapeHtml(e.category)}" />
       <figcaption>
@@ -73,9 +83,9 @@ export function downloadReceiptsPdf(items, title = "Kharcha receipts") {
         <span>${escapeHtml(e.date)}${e.desc ? " · " + escapeHtml(e.desc) : ""}</span>
       </figcaption>
     </figure>`).join("");
-  const win = window.open("", "_blank");
-  if (!win) return;
-  win.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8" />
+
+export function receiptsHtml(items, title = "Kharcha receipts") {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)}</title>
     <style>
@@ -89,10 +99,27 @@ export function downloadReceiptsPdf(items, title = "Kharcha receipts") {
       @media print{@page{margin:12mm}body{margin:0}}
     </style></head><body>
     <h1>Kharcha · ${escapeHtml(title)}</h1>
-    <p>${withReceipt.length} receipt${withReceipt.length === 1 ? "" : "s"} · Generated ${escapeHtml(new Date().toLocaleString())}</p>
-    <div class="grid">${cards}</div>
+    <p>${items.length} receipt${items.length === 1 ? "" : "s"} · Generated ${escapeHtml(new Date().toLocaleString())}</p>
+    <div class="grid">${receiptCards(items)}</div>
     <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
-    </body></html>`);
+    </body></html>`;
+}
+
+// Opens a print-ready PDF view containing every receipt image for the selected expenses.
+export function downloadReceiptsPdf(items, title = "Kharcha receipts") {
+  const withReceipt = items.filter((e) => e.receipt);
+  if (!withReceipt.length) return;
+  const win = window.open("", "_blank");
+  if (!win) return;
+  win.document.write(receiptsHtml(withReceipt, title));
   win.document.close();
   win.focus();
+}
+
+// Downloads an HTML file that contains all receipts (can be printed to PDF later / shared).
+export function downloadReceiptsFile(items, name = `kharcha-receipts-${todayStr()}.html`, title = "Kharcha receipts") {
+  const withReceipt = items.filter((e) => e.receipt);
+  if (!withReceipt.length) return null;
+  const blob = new Blob([receiptsHtml(withReceipt, title)], { type: "text/html;charset=utf-8" });
+  return { ...downloadBlob(blob, name), blob, count: withReceipt.length };
 }
