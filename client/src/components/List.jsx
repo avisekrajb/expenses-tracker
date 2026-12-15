@@ -3,7 +3,7 @@ import Empty from "./Empty";
 import { CATS, catOf } from "../utils/categories";
 import { fmt, r2, todayStr } from "../utils/helpers";
 import { useSite } from "../context/SiteContext";
-import { downloadCsv, printReport } from "../utils/exports";
+import { downloadCsv, printReport, downloadReceiptsPdf } from "../utils/exports";
 import ExportRequest from "./ExportRequest";
 
 export default function List({ items, del, edit, split }) {
@@ -45,6 +45,8 @@ export default function List({ items, del, edit, split }) {
 
   const exportCsv = () => downloadCsv(shown, `kharcha-expenses-${todayStr()}.csv`);
   const exportPdf = () => printReport(shown, "Expense report");
+  const exportReceipts = () => downloadReceiptsPdf(shown, "All receipts");
+  const hasReceipts = shown.some((e) => e.receipt);
 
   return (
     <div className="ex-page">
@@ -61,6 +63,11 @@ export default function List({ items, del, edit, split }) {
           <>
             <button className="ex-tool" onClick={exportCsv} disabled={!shown.length}>⬇️ CSV</button>
             <button className="ex-tool" onClick={exportPdf} disabled={!shown.length}>🖨️ PDF</button>
+            {can("receipts") && (
+              <button className="ex-tool" onClick={exportReceipts} disabled={!hasReceipts} title="Download all receipts as PDF">
+                📥 Receipts
+              </button>
+            )}
           </>
         ) : <ExportRequest className="ex-tool" />}
         {filtered && <button className="ex-tool clear" onClick={clearAll}>Clear</button>}

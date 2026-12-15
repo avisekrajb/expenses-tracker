@@ -6,7 +6,7 @@ import { calc } from "../utils/calc";
 import { shiftMonth, monthName } from "../utils/dates";
 import { fmt, todayStr } from "../utils/helpers";
 import { deltaPct, pct, sumMoney } from "../utils/money";
-import { downloadCsv, printReport } from "../utils/exports";
+import { downloadCsv, printReport, downloadReceiptsPdf } from "../utils/exports";
 import { useSite } from "../context/SiteContext";
 import ExportRequest from "./ExportRequest";
 
@@ -45,6 +45,9 @@ export default function Total({ items, days, setDays }) {
           <>
             <button onClick={() => downloadCsv(p.inRange, `kharcha-report-${todayStr()}.csv`)} disabled={!p.inRange.length}>⬇️ CSV</button>
             <button onClick={() => printReport(p.inRange, "Spending report")} disabled={!p.inRange.length}>🖨️ PDF</button>
+            {can("receipts") && (
+              <button onClick={() => downloadReceiptsPdf(p.inRange, "All receipts")} disabled={!p.inRange.some((e) => e.receipt)} title="Download all receipts as PDF">📥 Receipts</button>
+            )}
           </>
         ) : <ExportRequest />}
       </div>

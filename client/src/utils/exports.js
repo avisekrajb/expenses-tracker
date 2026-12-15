@@ -60,3 +60,39 @@ export function printReport(items, title = "Kharcha expense report") {
   win.focus();
   setTimeout(() => win.print(), 300);
 }
+
+// Opens a print-ready PDF view containing every receipt image for the selected expenses.
+export function downloadReceiptsPdf(items, title = "Kharcha receipts") {
+  const withReceipt = items.filter((e) => e.receipt);
+  if (!withReceipt.length) return;
+  const cards = withReceipt.map((e) => `
+    <figure class="card">
+      <img src="${escapeHtml(e.receipt)}" alt="Receipt for ${escapeHtml(e.category)}" />
+      <figcaption>
+        <b>${escapeHtml(e.category)} · Rs ${escapeHtml(e.amount)}</b>
+        <span>${escapeHtml(e.date)}${e.desc ? " · " + escapeHtml(e.desc) : ""}</span>
+      </figcaption>
+    </figure>`).join("");
+  const win = window.open("", "_blank");
+  if (!win) return;
+  win.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escapeHtml(title)}</title>
+    <style>
+      body{font:14px system-ui,-apple-system,Segoe UI,sans-serif;color:#1b1f3b;margin:28px}
+      h1{font-size:22px;margin:0 0 4px}p{color:#6b708d;margin:0 0 18px}
+      .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+      .card{margin:0;border:1px solid #e6e8f2;border-radius:14px;overflow:hidden;break-inside:avoid;background:#fff}
+      .card img{width:100%;height:260px;object-fit:contain;background:#f7f7fb;display:block}
+      figcaption{padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+      figcaption b{font-size:13px}figcaption span{font-size:12px;color:#6b708d}
+      @media print{@page{margin:12mm}body{margin:0}}
+    </style></head><body>
+    <h1>Kharcha · ${escapeHtml(title)}</h1>
+    <p>${withReceipt.length} receipt${withReceipt.length === 1 ? "" : "s"} · Generated ${escapeHtml(new Date().toLocaleString())}</p>
+    <div class="grid">${cards}</div>
+    <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
+    </body></html>`);
+  win.document.close();
+  win.focus();
+}
