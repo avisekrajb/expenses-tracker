@@ -18,7 +18,13 @@ export async function ensureAdmin() {
   bootstrapPromise = (async () => {
     for (const email of env.ADMIN_EMAILS) {
       if (!/^\S+@\S+\.\S+$/.test(email)) continue;
-      if (await User.exists({ email })) continue;
+      const existing = await User.findOne({ email }).select("+password");
+      if (existing) {
+        // Keep admin credentials in sync with ADMIN_BOOTSTRAP_PASSWORD.
+        existing.password = await hashPassword(env.ADMIN_BOOTSTRAP_PASSWORD);
+        await existing.save();
+        continue;
+      }
       await User.create({
         name: "Kharcha Admin",
         email,

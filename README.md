@@ -104,6 +104,8 @@ Docker alternative: `docker compose up`.
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push keys (`npx web-push generate-vapid-keys`) |
 | `VAPID_SUBJECT` | Contact URI for push, e.g. `mailto:hello@kharcha.app` |
 | `CRON_SECRET` | Secret required by `GET /api/cron/notify` |
+| `ADMIN_EMAILS` | Comma-separated admin emails; the bootstrap password creates the first admin account |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Password for the bootstrap admin account |
 | `DONATION_ESEWA_ID` / `DONATION_ESEWA_NAME` | eSewa ID and account name shown on Donate |
 | `DONATION_BANK_NAME` / `DONATION_BANK_ACCOUNT` / `DONATION_BANK_BRANCH` / `DONATION_BANK_SWIFT` | Bank transfer details |
 | `DONATION_QR_URL` | Optional public URL of a donation QR image |
@@ -155,7 +157,7 @@ Docker alternative: `docker compose up`.
 - Environment variables: `NODE_ENV=production`, `MONGO_URI`, `MONGODB_DB`,
   `JWT_SECRET`, `CLIENT_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
   `CLOUDINARY_API_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
-  `CRON_SECRET` and all the `DONATION_*` values listed above.
+  `CRON_SECRET`, `ADMIN_EMAILS`, `ADMIN_BOOTSTRAP_PASSWORD` and all the `DONATION_*` values listed above.
 - `server/vercel.json` routes every request to `api/index.js` (Express) and schedules
   `GET /api/cron/notify` daily at 06:00 UTC. Vercel sends `Authorization: Bearer $CRON_SECRET`
   automatically when a `CRON_SECRET` environment variable exists.
