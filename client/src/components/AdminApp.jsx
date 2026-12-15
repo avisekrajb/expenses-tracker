@@ -79,12 +79,12 @@ export default function AdminApp() {
     try {
       const s = await admin.waStatus();
       setWa(s);
-      if (s?.qr) {
-        setWaQr(s.qr);
-        setWaQrImg('https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(s.qr));
+      if (s?.qrImage || s?.qr) {
+        setWaQr(s.qr || "");
+        setWaQrImg(s.qrImage || 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(s.qr));
       } else {
         const q = await admin.waQr().catch(() => null);
-        if (q?.qr) { setWaQr(q.qr); setWaQrImg('https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(q.qr)); }
+        if (q?.qrImage || q?.qr) { setWaQr(q.qr || ""); setWaQrImg(q.qrImage || 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(q.qr)); }
         else if (s?.state === 'connected') { setWaQr(''); setWaQrImg(''); }
       }
     } catch (e) { /* ignore */ }
@@ -242,8 +242,8 @@ export default function AdminApp() {
                 <small>{wa.detail || ''}</small>
                 {wa.me && <div><small>Connected number: {wa.me}</small></div>}
                 <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:10}}>
-                  <button type="button" className="pub-btn tiny" disabled={busy} onClick={() => run(async () => { const r = await admin.waConnect(false); setWa(r); if (r.qr) { setWaQr(r.qr); setWaQrImg('https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(r.qr)); } else { await loadWa(); } }, 'WhatsApp connect started.')}>Connect / Show QR</button>
-                  <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { const r = await admin.waConnect(true); setWa(r); if (r.qr) { setWaQr(r.qr); setWaQrImg('https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(r.qr)); } }, 'New QR requested.')}>New QR</button>
+                  <button type="button" className="pub-btn tiny" disabled={busy} onClick={() => run(async () => { await admin.waConnect(false); for (let i = 0; i < 12; i++) { const s = await admin.waStatus().catch(() => null); if (s) { setWa(s); if (s.qrImage || s.qr) { setWaQr(s.qr || ""); setWaQrImg(s.qrImage || 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(s.qr)); break; } if (s.state === 'connected') { setWaQr(''); setWaQrImg(''); break; } } await new Promise((r) => setTimeout(r, 1500)); } await loadWa(); }, 'WhatsApp connect started.')}>Connect / Show QR</button>
+                  <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { await admin.waConnect(true); for (let i = 0; i < 12; i++) { const s = await admin.waStatus().catch(() => null); if (s) { setWa(s); if (s.qrImage || s.qr) { setWaQr(s.qr || ""); setWaQrImg(s.qrImage || 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(s.qr)); break; } } await new Promise((r) => setTimeout(r, 1500)); } await loadWa(); }, 'New QR requested.')}>New QR</button>
                   <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { await admin.waDisconnect(false); await loadWa(); }, 'Disconnected.')}>Disconnect</button>
                   <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { await admin.waDisconnect(true); setWaQr(''); setWaQrImg(''); await loadWa(); }, 'Logged out.')}>Logout</button>
                   <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { await loadWa(); }, 'Status refreshed.')}>Refresh</button>

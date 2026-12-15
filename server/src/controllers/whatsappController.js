@@ -12,7 +12,15 @@ export const qr = asyncHandler(async (_req, res) => {
 
 export const connect = asyncHandler(async (req, res) => {
   const forceNew = Boolean(req.body?.forceNew);
-  const s = await connectWhatsApp({ forceNew });
+  await connectWhatsApp({ forceNew });
+  // Wait briefly for the QR to be generated so the admin UI can show it immediately.
+  const start = Date.now();
+  while (Date.now() - start < 8000) {
+    const s = whatsappStatus();
+    if (s.qrImage || s.state === "connected") return res.json({ ...s, qr: whatsappQr() });
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const s = whatsappStatus();
   res.json({ ...s, qr: whatsappQr() });
 });
 

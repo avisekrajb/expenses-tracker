@@ -1,7 +1,9 @@
 import fs from "fs";
 import path from "path";
 import pino from "pino";
-import makeWASocket, {
+import QRCode from "qrcode";
+import {
+  makeWASocket,
   DisconnectReason,
   fetchLatestBaileysVersion,
   useMultiFileAuthState,
@@ -14,7 +16,8 @@ const hardMax = 10;
 
 let sock = null;
 let qrData = null;
-let status = { state: "disconnected", detail: "Not connected", me: null, qr: null, updatedAt: null };
+let qrImageDataUrl = null;
+let status = { state: "disconnected", detail: "Not connected", me: null, qr: null, qrImage: null, updatedAt: null };
 let connecting = null;
 
 const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -28,8 +31,24 @@ function setStatus(patch) {
   status = { ...status, ...patch, updatedAt: new Date().toISOString() };
 }
 
+// Render the Baileys pairing QR string into a real QR image (data URL).
+// The qrserver.com fallback used in the client encodes the string as text,
+// which WhatsApp cannot scan.
+async function refreshQrImage() {
+  try {
+    qrImageDataUrl = qrData
+      ? await QRCode.toDataURL(qrData, { width: 520, margin: 1, errorCorrectionLevel: "M" })
+      : null;
+  } catch {
+    qrImageDataUrl = null;
+  }
+}
+
+const withTimeout = (promise, ms, fallback) =>
+  Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), ms))]);
+
 export function whatsappStatus() {
-  return { ...status, hasQr: Boolean(qrData), dailyLimit: MAX_PER_DAY, hardMaxPerDay: hardMax };
+  return { ...status, hasQr: Boolean(qrData), qrImage: qrImageDataUrl, dailyLimit: MAX_PER_DAY, hardMaxPerDay: hardMax };
 }
 
 export function whatsappQr() {
@@ -50,7 +69,7 @@ export async function connectWhatsApp({ forceNew = false } = {}) {
       await ensureAuthDir();
     }
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-    const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+    const { version } = await withTimeout(fetchLatestBaileysVersion(), 5000, { version: undefined }).catch(() => ({ version: undefined }));
     sock = makeWASocket({
       version,
       auth: state,
@@ -62,23 +81,26 @@ export async function connectWhatsApp({ forceNew = false } = {}) {
     });
 
     sock.ev.on("creds.update", saveCreds);
-    sock.ev.on("connection.update", (u) => {
+    sock.ev.on("connection.update", async (u) => {
       const { connection, lastDisconnect, qr } = u;
       if (qr) {
         qrData = qr;
-        setStatus({ state: "qr", detail: "Scan this QR in WhatsApp (Linked Devices).", qr, me: null });
+        await refreshQrImage();
+        setStatus({ state: "qr", detail: "Scan this QR in WhatsApp (Linked Devices).", qr, me: null, qrImage: qrImageDataUrl });
       }
       if (connection === "open") {
         qrData = null;
+        await refreshQrImage();
         const me = sock?.user?.id?.split(":")[0] || sock?.user?.id || null;
-        setStatus({ state: "connected", detail: "WhatsApp connected.", qr: null, me });
+        setStatus({ state: "connected", detail: "WhatsApp connected.", qr: null, me, qrImage: null });
       }
       if (connection === "close") {
         const code = lastDisconnect?.error?.output?.statusCode;
         const loggedOut = code === DisconnectReason.loggedOut;
         qrData = null;
+        await refreshQrImage();
         sock = null;
-        setStatus({ state: loggedOut ? "logged_out" : "disconnected", detail: loggedOut ? "Logged out. Scan QR again." : `Disconnected (${code || "unknown"}).`, qr: null, me: null });
+        setStatus({ state: loggedOut ? "logged_out" : "disconnected", detail: loggedOut ? "Logged out. Scan QR again." : `Disconnected (${code || "unknown"}).`, qr: null, qrImage: null, me: null });
         if (!loggedOut) {
           setTimeout(() => { connectWhatsApp().catch(() => {}); }, 3000);
         }
@@ -95,10 +117,11 @@ export async function disconnectWhatsApp({ logout = false } = {}) {
   try { sock?.end?.(new Error("disconnect")); } catch {}
   sock = null;
   qrData = null;
+  await refreshQrImage();
   if (logout) {
     try { fs.rmSync(AUTH_DIR, { recursive: true, force: true }); } catch {}
   }
-  setStatus({ state: "disconnected", detail: logout ? "Logged out and session cleared." : "Disconnected.", qr: null, me: null });
+  setStatus({ state: "disconnected", detail: logout ? "Logged out and session cleared." : "Disconnected.", qr: null, qrImage: null, me: null });
   return whatsappStatus();
 }
 
