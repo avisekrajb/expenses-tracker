@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useSite } from "../context/SiteContext";
 import { useSEO } from "../utils/seo";
@@ -50,6 +50,7 @@ export default function AdminApp() {
   const [wa, setWa] = useState({ state: "loading", detail: "", dailyLimit: 8, hardMaxPerDay: 10 });
   const [waQr, setWaQr] = useState("");
   const [waQrImg, setWaQrImg] = useState("");
+  const lastWaState = useRef("");
   const [neon, setNeon] = useState(false);
 
   useEffect(() => {
@@ -79,6 +80,10 @@ export default function AdminApp() {
     try {
       const s = await admin.waStatus();
       setWa(s);
+      if (s?.state === "connected" && lastWaState.current !== "connected") {
+        setMsg("WhatsApp device linked successfully.");
+      }
+      lastWaState.current = s?.state || "";
       if (s?.qrImage || s?.qr) {
         setWaQr(s.qr || "");
         setWaQrImg(s.qrImage || 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(s.qr));
@@ -89,6 +94,28 @@ export default function AdminApp() {
       }
     } catch (e) { /* ignore */ }
   };
+
+  // When a QR is showing, poll until the device is linked so we can show a toast.
+  useEffect(() => {
+    if (wa.state !== "qr") return;
+    const t = setInterval(async () => {
+      const s = await admin.waStatus().catch(() => null);
+      if (!s) return;
+      setWa(s);
+      if (s.state === "connected") {
+        setWaQr(""); setWaQrImg("");
+        if (lastWaState.current !== "connected") {
+          setMsg("WhatsApp device linked successfully.");
+          lastWaState.current = "connected";
+        }
+      } else if (s.qrImage || s.qr) {
+        setWaQr(s.qr || "");
+        setWaQrImg(s.qrImage || ("https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=" + encodeURIComponent(s.qr)));
+        lastWaState.current = s.state || "qr";
+      }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [wa.state]);
 
   const load = async () => {
     if (!user?.isAdmin) return;
@@ -106,8 +133,8 @@ export default function AdminApp() {
   const run = async (fn, success = "Saved.") => {
     setBusy(true); setMsg("");
     try {
-      await fn();
-      setMsg(success);
+      const result = await fn();
+      setMsg(typeof result === "string" && result ? result : success);
       await load();
       refreshConfig();
       refreshFeatures();
