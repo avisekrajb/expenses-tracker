@@ -262,12 +262,14 @@ export default function AdminApp() {
             </div>
 
             <h3 style={{marginTop:16}}>WhatsApp (Baileys)</h3>
-            <p className="ad-muted">Connect WhatsApp by scanning QR. Used for login/signup alerts and direct receipt sending. Max {wa.hardMaxPerDay || 10} messages per user per day (default {wa.dailyLimit || 8}).</p>
+            <p className="ad-muted">Connect WhatsApp by scanning QR once. Session stays active for {wa.sessionDays || 15} days with no auto-disconnect (auto-reconnect on drops). Used for login/signup alerts and direct receipt sending. Max {wa.hardMaxPerDay || 10} messages per user per day (default {wa.dailyLimit || 8}).</p>
             <div className="ad-list-row" style={{alignItems:'flex-start', gap:16, flexWrap:'wrap'}}>
               <div style={{minWidth:220}}>
                 <div><b>Status:</b> {wa.state || 'unknown'}</div>
                 <small>{wa.detail || ''}</small>
                 {wa.me && <div><small>Connected number: {wa.me}</small></div>}
+                {wa.linkedAt && <div><small>Linked: {new Date(wa.linkedAt).toLocaleString()}</small></div>}
+                {wa.expiresAt && <div><small>Session active until: {new Date(wa.expiresAt).toLocaleString()} ({wa.sessionDays || 15} days, no auto-disconnect)</small></div>}
                 <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:10}}>
                   <button type="button" className="pub-btn tiny" disabled={busy} onClick={() => run(async () => { await admin.waConnect(false); for (let i = 0; i < 12; i++) { const s = await admin.waStatus().catch(() => null); if (s) { setWa(s); if (s.qrImage || s.qr) { setWaQr(s.qr || ""); setWaQrImg(s.qrImage || 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(s.qr)); break; } if (s.state === 'connected') { setWaQr(''); setWaQrImg(''); break; } } await new Promise((r) => setTimeout(r, 1500)); } await loadWa(); }, 'WhatsApp connect started.')}>Connect / Show QR</button>
                   <button type="button" className="pub-btn tiny ghost" disabled={busy} onClick={() => run(async () => { await admin.waConnect(true); for (let i = 0; i < 12; i++) { const s = await admin.waStatus().catch(() => null); if (s) { setWa(s); if (s.qrImage || s.qr) { setWaQr(s.qr || ""); setWaQrImg(s.qrImage || 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=' + encodeURIComponent(s.qr)); break; } } await new Promise((r) => setTimeout(r, 1500)); } await loadWa(); }, 'New QR requested.')}>New QR</button>

@@ -18,13 +18,15 @@ function pickAuthDir() {
   return preferred;
 }
 const AUTH_DIR = pickAuthDir();
+const META_FILE = path.join(AUTH_DIR, "session-meta.json");
 const MAX_PER_DAY = Math.max(1, Math.min(10, Number(process.env.WA_DAILY_LIMIT || 8)));
 const hardMax = 10;
+const SESSION_DAYS = Math.max(1, Number(process.env.WA_SESSION_DAYS || 15));
 
 let sock = null;
 let qrData = null;
 let qrImageDataUrl = null;
-let status = { state: "disconnected", detail: "Not connected", me: null, qr: null, qrImage: null, updatedAt: null };
+let status = { state: "disconnected", detail: "Not connected", me: null, qr: null, qrImage: null, updatedAt: null, linkedAt: null, expiresAt: null };
 let connecting = null;
 
 const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -33,6 +35,25 @@ const jidFor = (phone) => {
   const p = cleanPhone(phone);
   return p ? `${p}@s.whatsapp.net` : "";
 };
+
+function readMeta() {
+  try { return JSON.parse(fs.readFileSync(META_FILE, "utf8")); } catch { return {}; }
+}
+function writeMeta(meta) {
+  try { fs.mkdirSync(AUTH_DIR, { recursive: true }); fs.writeFileSync(META_FILE, JSON.stringify(meta, null, 2)); } catch {}
+}
+function sessionExpiry(linkedAt) {
+  if (!linkedAt) return null;
+  const d = new Date(linkedAt);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setDate(d.getDate() + SESSION_DAYS);
+  return d.toISOString();
+}
+function loadLinkedMeta() {
+  const meta = readMeta();
+  const linkedAt = meta.linkedAt || null;
+  return { linkedAt, expiresAt: sessionExpiry(linkedAt) };
+}
 
 function setStatus(patch) {
   status = { ...status, ...patch, updatedAt: new Date().toISOString() };
@@ -55,7 +76,8 @@ const withTimeout = (promise, ms, fallback) =>
   Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), ms))]);
 
 export function whatsappStatus() {
-  return { ...status, hasQr: Boolean(qrData), qrImage: qrImageDataUrl, dailyLimit: MAX_PER_DAY, hardMaxPerDay: hardMax };
+  const meta = status.linkedAt ? { linkedAt: status.linkedAt, expiresAt: status.expiresAt } : loadLinkedMeta();
+  return { ...status, ...meta, sessionDays: SESSION_DAYS, hasQr: Boolean(qrData), qrImage: qrImageDataUrl, dailyLimit: MAX_PER_DAY, hardMaxPerDay: hardMax };
 }
 
 export function whatsappQr() {
@@ -99,7 +121,18 @@ export async function connectWhatsApp({ forceNew = false } = {}) {
         qrData = null;
         await refreshQrImage();
         const me = sock?.user?.id?.split(":")[0] || sock?.user?.id || null;
-        setStatus({ state: "connected", detail: "WhatsApp connected.", qr: null, me, qrImage: null });
+        const meta = loadLinkedMeta();
+        const linkedAt = meta.linkedAt || new Date().toISOString();
+        const expiresAt = sessionExpiry(linkedAt);
+        writeMeta({ linkedAt, me, expiresAt, sessionDays: SESSION_DAYS });
+        setStatus({ state: "connected", detail: `WhatsApp connected. Session active for ${SESSION_DAYS} days (no auto-disconnect).`, qr: null, me, qrImage: null, linkedAt, expiresAt });
+        // Notify the linked WhatsApp number (admin) once on link.
+        try {
+          const notifyTo = me || cleanPhone(process.env.ADMIN_NOTIFY_WHATSAPP || process.env.ADMIN_WHATSAPP || "");
+          if (notifyTo && !meta.linkedAt) {
+            await sock.sendMessage(jidFor(notifyTo), { text: `Kharcha: WhatsApp device linked successfully ✅\nSession will stay active for ${SESSION_DAYS} days (no auto-disconnect).` });
+          }
+        } catch {}
       }
       if (connection === "close") {
         const code = lastDisconnect?.error?.output?.statusCode;
@@ -107,8 +140,16 @@ export async function connectWhatsApp({ forceNew = false } = {}) {
         qrData = null;
         await refreshQrImage();
         sock = null;
-        setStatus({ state: loggedOut ? "logged_out" : "disconnected", detail: loggedOut ? "Logged out. Scan QR again." : `Disconnected (${code || "unknown"}).`, qr: null, qrImage: null, me: null });
+        const meta = loadLinkedMeta();
+        setStatus({
+          state: loggedOut ? "logged_out" : "disconnected",
+          detail: loggedOut ? "Logged out. Scan QR again." : `Disconnected (${code || "unknown"}). Reconnecting automatically (no auto-disconnect).`,
+          qr: null, qrImage: null, me: null,
+          linkedAt: meta.linkedAt || status.linkedAt || null,
+          expiresAt: meta.expiresAt || status.expiresAt || null,
+        });
         if (!loggedOut) {
+          // Auto-reconnect so the session stays active (no auto-disconnect).
           setTimeout(() => { connectWhatsApp().catch(() => {}); }, 3000);
         }
       }
@@ -199,4 +240,13 @@ export async function sendWhatsAppDocument({ to, fileBuffer, fileName, mimeType 
 
 export function waDailyLimit() {
   return { limit: Math.min(MAX_PER_DAY, hardMax), hardMax };
+}
+
+// On persistent hosts, restore an existing linked session automatically (no auto-disconnect).
+if (!process.env.VERCEL) {
+  try {
+    if (fs.existsSync(path.join(AUTH_DIR, "creds.json"))) {
+      connectWhatsApp().catch(() => {});
+    }
+  } catch {}
 }
