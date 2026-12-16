@@ -51,7 +51,7 @@ export default function LoanSheet({ onClose, onSave, item }) {
           </button>
         </div>
 
-        <input placeholder="Friend's name" value={friend} maxLength={60} onChange={(e) => { setFriend(e.target.value); setErr(""); }} />
+        <input placeholder="Person name (category)" value={friend} maxLength={60} onChange={(e) => { setFriend(e.target.value); setErr(""); }} />
         <div className="ex-amount"><span>Rs</span>
           <input autoFocus inputMode="decimal" placeholder="0" value={amount}
             onChange={(e) => { setAmount(e.target.value.replace(/[^\d.]/g, "")); setErr(""); }} />

@@ -18,6 +18,7 @@ export default function Loans() {
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
+  const [person, setPerson] = useState("All");
   const [sheet, setSheet] = useState(null);
   const [delId, setDelId] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -38,6 +39,11 @@ export default function Loans() {
     return () => { alive = false; };
   }, []);
 
+  const people = useMemo(() => {
+    const names = [...new Set(loans.map((l) => (l.friend || "").trim()).filter(Boolean))];
+    return names.sort((a, b) => a.localeCompare(b));
+  }, [loans]);
+
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
     return loans
@@ -45,8 +51,9 @@ export default function Loans() {
         (filter === "settled" ? l.settled :
           filter === "overdue" ? (!l.settled && Boolean(l.dueDate) && l.dueDate < todayStr()) :
             l.type === filter && !l.settled))
+      .filter((l) => person === "All" || l.friend === person)
       .filter((l) => !term || `${l.friend} ${l.note || ""}`.toLowerCase().includes(term));
-  }, [loans, q, filter]);
+  }, [loans, q, filter, person]);
 
   const save = async (body) => {
     if (sheet?.item) await loanApi.update(sheet.item.id, body);
@@ -107,13 +114,25 @@ export default function Loans() {
       </div>
 
       <div className="ex-search">
-        <input placeholder="🔍 Search friend or note" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder="🔍 Search person name/category or note" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="ex-chips">
         {FILTERS.map(([k, label]) => (
           <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{label}</button>
         ))}
       </div>
+
+      {people.length > 0 && (
+        <>
+          <div className="ex-sec-label" style={{ marginTop: 8 }}>People / category</div>
+          <div className="ex-chips">
+            <button className={person === "All" ? "on" : ""} onClick={() => setPerson("All")}>All</button>
+            {people.map((name) => (
+              <button key={name} className={person === name ? "on" : ""} onClick={() => setPerson(name)}>{name}</button>
+            ))}
+          </div>
+        </>
+      )}
 
       {err && <div className="ex-err">{err}</div>}
       {loading && <div className="ex-empty">Loading…</div>}
@@ -134,6 +153,8 @@ export default function Loans() {
                 {l.settled && <em className="ex-loan-done">Settled</em>}
               </b>
               <small>
+                <span className="ex-loan-person">{l.friend}</span>
+                {" · "}
                 {l.type === "given" ? "Gave" : "Borrowed"} · {l.date}
                 {l.dueDate ? ` · due ${l.dueDate}` : ""}
               </small>
