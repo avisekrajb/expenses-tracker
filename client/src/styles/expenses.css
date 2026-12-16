@@ -345,3 +345,15 @@ input:focus{border-color:#6d5dfc}
 .ex-root.dark .ex-wa-modal small{color:#aab0d8}
 
 .ex-loan-person{display:inline-block;font-size:10px;font-weight:700;background:#6d5dfc18;color:#6d5dfc;border-radius:8px;padding:2px 8px;margin-right:4px;}
+.ex-loan-person-row{display:flex;gap:8px;align-items:center;margin:6px 0 8px}
+.ex-loan-person-row select{flex:1;min-width:0;padding:10px 12px;border:1px solid #e6e8f2;border-radius:12px;background:#fff;font:inherit;font-size:14px;color:#1b1f3b}
+.ex-loan-group{margin:8px 0}
+.ex-loan-group-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid #eceef7;border-radius:14px;background:#fff;cursor:pointer;text-align:left;font:inherit}
+.ex-loan-group-head.on{border-color:#6d5dfc;background:#f7f6ff}
+.ex-loan-group-left{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ex-loan-group-left b{font-size:14px;color:#1b1f3b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-loan-group-left small{font-size:11px;color:#8a8fae}
+.ex-loan-group-right{display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;flex-shrink:0}
+.ex-loan-group-right .in{color:#16a34a}
+.ex-loan-group-right .out{color:#ef4444}
+.ex-loan-group-right .muted{color:#8a8fae;font-weight:600}

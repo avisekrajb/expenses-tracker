@@ -55,6 +55,21 @@ export default function Loans() {
       .filter((l) => !term || `${l.friend} ${l.note || ""}`.toLowerCase().includes(term));
   }, [loans, q, filter, person]);
 
+  const grouped = useMemo(() => {
+    const map = new Map();
+    for (const l of shown) {
+      const key = (l.friend || "Unknown").trim() || "Unknown";
+      if (!map.has(key)) map.set(key, { name: key, items: [], toReceive: 0, toPay: 0 });
+      const g = map.get(key);
+      g.items.push(l);
+      if (!l.settled) {
+        if (l.type === "given") g.toReceive = r2(g.toReceive + Number(l.amount || 0));
+        else g.toPay = r2(g.toPay + Number(l.amount || 0));
+      }
+    }
+    return [...map.values()].sort((a, b) => (b.toReceive + b.toPay) - (a.toReceive + a.toPay) || a.name.localeCompare(b.name));
+  }, [shown]);
+
   const save = async (body) => {
     if (sheet?.item) await loanApi.update(sheet.item.id, body);
     else await loanApi.create(body);
@@ -123,15 +138,19 @@ export default function Loans() {
       </div>
 
       {people.length > 0 && (
-        <>
-          <div className="ex-sec-label" style={{ marginTop: 8 }}>People / category</div>
-          <div className="ex-chips">
-            <button className={person === "All" ? "on" : ""} onClick={() => setPerson("All")}>All</button>
-            {people.map((name) => (
-              <button key={name} className={person === name ? "on" : ""} onClick={() => setPerson(name)}>{name}</button>
-            ))}
+        <div className="ex-loan-person-filter">
+          <label className="ex-sec-label" style={{ marginTop: 8 }}>Person / category</label>
+          <div className="ex-loan-person-row">
+            <select value={person} onChange={(e) => setPerson(e.target.value)}>
+              <option value="All">All people ({people.length})</option>
+              {people.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+            {person !== "All" && <button type="button" className="ex-btn plain" style={{ padding: "8px 12px" }} onClick={() => setPerson("All")}>Clear</button>}
           </div>
-        </>
+          {person === "All" && grouped.length > 1 && <small className="ex-muted">Tap a person to see their records.</small>}
+        </div>
       )}
 
       {err && <div className="ex-err">{err}</div>}
@@ -140,42 +159,62 @@ export default function Loans() {
         <div className="ex-empty">No give/take records yet.<br />Tap ＋ Add to lend or borrow money.</div>
       )}
 
-      {shown.map((l) => {
-        const overdue = !l.settled && l.dueDate && l.dueDate < todayStr();
-        return (
-          <div className="ex-item" key={l.id}>
-            <span style={{ background: l.type === "given" ? "#16a34a22" : "#f59e0b22" }}>
-              {l.type === "given" ? "🤝" : "🙌"}
-            </span>
-            <div className="ex-item-main">
-              <b>
-                {l.friend}
-                {l.settled && <em className="ex-loan-done">Settled</em>}
-              </b>
-              <small>
-                <span className="ex-loan-person">{l.friend}</span>
-                {" · "}
-                {l.type === "given" ? "Gave" : "Borrowed"} · {l.date}
-                {l.dueDate ? ` · due ${l.dueDate}` : ""}
-              </small>
-              {l.note && <small>{l.note}</small>}
-              {overdue && <small className="ex-loan-overdue">⚠️ Overdue</small>}
-              <div className="ex-item-actions">
-                <button disabled={busyId === l.id} onClick={() => toggleSettle(l)}>
-                  {busyId === l.id ? "…" : l.settled ? "↩ Undo" : "✓ Settle"}
-                </button>
-                <button onClick={() => setSheet({ item: l })}>✏️ Edit</button>
-                <button className="danger" onClick={() => setDelId(l.id)}>Delete</button>
+      {grouped.map((g) => (
+        <div key={g.name} className="ex-loan-group">
+          <button
+            type="button"
+            className={`ex-loan-group-head ${person === g.name ? "on" : ""}`}
+            onClick={() => setPerson(person === g.name ? "All" : g.name)}
+          >
+            <div className="ex-loan-group-left">
+              <b>{g.name}</b>
+              <small>{g.items.length} record{g.items.length === 1 ? "" : "s"}</small>
+            </div>
+            <div className="ex-loan-group-right">
+              {g.toReceive > 0 && <span className="in">+{fmt(g.toReceive)}</span>}
+              {g.toPay > 0 && <span className="out">-{fmt(g.toPay)}</span>}
+              {g.toReceive === 0 && g.toPay === 0 && <span className="muted">Settled</span>}
+            </div>
+          </button>
+
+          {(person === g.name || (person === "All" && grouped.length === 1)) && g.items.map((l) => {
+            const overdue = !l.settled && l.dueDate && l.dueDate < todayStr();
+            return (
+              <div className="ex-item" key={l.id}>
+                <span style={{ background: l.type === "given" ? "#16a34a22" : "#f59e0b22" }}>
+                  {l.type === "given" ? "🤝" : "🙌"}
+                </span>
+                <div className="ex-item-main">
+                  <b>
+                    {l.friend}
+                    {l.settled && <em className="ex-loan-done">Settled</em>}
+                  </b>
+                  <small>
+                    <span className="ex-loan-person">{l.friend}</span>
+                    {" · "}
+                    {l.type === "given" ? "Gave" : "Borrowed"} · {l.date}
+                    {l.dueDate ? ` · due ${l.dueDate}` : ""}
+                  </small>
+                  {l.note && <small>{l.note}</small>}
+                  {overdue && <small className="ex-loan-overdue">⚠️ Overdue</small>}
+                  <div className="ex-item-actions">
+                    <button disabled={busyId === l.id} onClick={() => toggleSettle(l)}>
+                      {busyId === l.id ? "…" : l.settled ? "↩ Undo" : "✓ Settle"}
+                    </button>
+                    <button onClick={() => setSheet({ item: l })}>✏️ Edit</button>
+                    <button className="danger" onClick={() => setDelId(l.id)}>Delete</button>
+                  </div>
+                </div>
+                <div className="ex-amt">
+                  <b className={l.type === "given" ? "in" : "out"}>
+                    {l.type === "given" ? "+" : "−"}{fmt(l.amount)}
+                  </b>
+                </div>
               </div>
-            </div>
-            <div className="ex-amt">
-              <b className={l.type === "given" ? "in" : "out"}>
-                {l.type === "given" ? "+" : "−"}{fmt(l.amount)}
-              </b>
-            </div>
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
+      ))}
 
       {sheet && (
         <LoanSheet
